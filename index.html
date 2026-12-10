@@ -620,6 +620,7 @@ function renderDmRoster(myTables, dmCharacters){
     </div>
   </div>
   ${sectionHead('Personnages de mes tables', dmCharacters.length+' perso(s)')}
+  ${dmCharacters.length ? `<div class="card" style="padding:10px 16px;"><button class="btn small" data-action="export-pack">Exporter la meute (JSON)</button> <button class="btn small secondary" data-action="copy-pack">Copier le JSON</button> <span class="helptext">Un seul fichier avec toutes les fiches, à donner à une IA ou à archiver.</span></div>` : ''}
   <div class="tablegrid">
     ${dmCharacters.map(c => charCardHtml(c)).join('')}
   </div>
@@ -1116,6 +1117,22 @@ function attachHandlers(){
   });
 
   // Roster MJ : tables
+  const packJson = () => {
+    const tabs = state.allTables.filter(t => t.dmViewerId === state.viewerId);
+    const ids = new Set(tabs.map(t=>t.id)); const chars = state.allCharacters.filter(c => c.tableId && ids.has(c.tableId));
+    const clean = chars.map(c => { const o = Object.assign({}, c); delete o.ownerId; return o; });
+    return JSON.stringify({ exporteLe: new Date().toISOString(), tables: tabs.map(t=>({id:t.id,name:t.name,code:t.code})), personnages: clean }, null, 2);
+  };
+  root.querySelectorAll('[data-action="export-pack"]').forEach(b=>b.onclick=()=>{
+    const blob = new Blob([packJson()], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'meute-werewolf-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  root.querySelectorAll('[data-action="copy-pack"]').forEach(b=>b.onclick=async()=>{
+    try { await navigator.clipboard.writeText(packJson()); b.textContent='Copié !'; setTimeout(()=>b.textContent='Copier le JSON',1500); }
+    catch(e){ alert('Copie impossible : utilise plutôt le téléchargement.'); }
+  });
   root.querySelectorAll('[data-action="create-table"]').forEach(b=>b.onclick=()=>{
     const inp = document.getElementById('new-table-name');
     if (inp.value.trim()) createTable(inp.value);
